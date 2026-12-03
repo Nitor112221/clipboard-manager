@@ -3,6 +3,7 @@ import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
+import Clutter from 'gi://Clutter';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -17,6 +18,7 @@ export default class ClipboardManagerExtension extends Extension {
     private _indicator: PanelMenu.Button | null = null;
     private _menu: PopupMenu.PopupMenu | null = null;
     private _settings: Gio.Settings | null = null;
+    private _customScrollView: St.ScrollView | null = null;
 
     private _pollTimerId: number = 0;
     private _lastPolledText: string = '';
@@ -32,7 +34,6 @@ export default class ClipboardManagerExtension extends Extension {
     enable() {
         console.log('CLIPBOARD: enable() started');
         this._settings = this.getSettings();
-
         this._maxHistory = this._settings.get_int('history-limit');
 
         this._settings.connect('changed::history-limit', () => {
@@ -58,7 +59,9 @@ export default class ClipboardManagerExtension extends Extension {
         Main.panel.addToStatusArea(this.metadata.uuid, this._indicator);
 
         this._menu = this._indicator.menu;
-        this._refreshMenu();
+        if (this._menu) {
+            this._refreshMenu();
+        }
 
         this._bindKeybinding();
         this._startClipboardWatcher();
@@ -82,6 +85,11 @@ export default class ClipboardManagerExtension extends Extension {
         if (this._indicator) {
             this._indicator.destroy();
             this._indicator = null;
+        }
+
+        if (this._customScrollView) {
+            this._customScrollView.destroy();
+            this._customScrollView = null;
         }
 
         this._history = [];
@@ -179,6 +187,14 @@ export default class ClipboardManagerExtension extends Extension {
 
     private _refreshMenu() {
         if (!this._menu) return;
+
+        // 1. Уничтожаем старый скролл-контейнер, если он был
+        if (this._customScrollView) {
+            this._customScrollView.destroy();
+            this._customScrollView = null;
+        }
+
+        // 2. Очищаем стандартные пункты меню
         this._menu.removeAll();
 
         if (this._history.length === 0) {
@@ -188,18 +204,45 @@ export default class ClipboardManagerExtension extends Extension {
             return;
         }
 
+        // 3. Создаем новый прокручиваемый контейнер
+        this._customScrollView = new St.ScrollView({
+            hscrollbar_policy: St.PolicyType.NEVER,
+            vscrollbar_policy: St.PolicyType.AUTOMATIC,
+            style: 'max-height: 250px;',
+            x_expand: true,
+        });
+
+        const box = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            x_expand: true,
+        });
+        this._customScrollView.add_child(box);
+
+        // 4. Наполняем историю
         this._history.forEach((text) => {
             const shortText =
                 text.length > 40 ? text.substring(0, 40) + '...' : text;
             const displayText = shortText.replace(/\n/g, ' ');
 
-            const item = new PopupMenu.PopupMenuItem(displayText);
-            item.connect('activate', () => {
+            const item = new St.Button({
+                label: displayText,
+                style_class: 'popup-menu-item',
+                x_expand: true,
+            });
+            item.connect('clicked', () => {
+                // Копируем текст
                 this._clipboard.set_text(St.ClipboardType.CLIPBOARD, text);
+                // ВАЖНО: Обновляем _lastPolledText, чтобы таймер не добавил этот текст еще раз
+                this._lastPolledText = text;
+
                 if (this._menu) this._menu.close({animate: false});
             });
-            this._menu.addMenuItem(item);
+
+            box.add_child(item);
         });
+
+        // 5. Добавляем наш ScrollView в меню
+        (this._menu as any).box.add_child(this._customScrollView);
     }
 
     private _bindKeybinding() {

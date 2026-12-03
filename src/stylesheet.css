@@ -7,3 +7,12 @@
     overflow: hidden;
     white-space: nowrap;
 }
+
+.clipboard-manager-menu .popup-menu-item-scroll-view {
+    /* Убеждаемся, что скроллбар не перекрывает элементы */
+    padding-right: 2px;
+}
+
+.clipboard-manager-menu {
+    max-height: 220px;
+}
