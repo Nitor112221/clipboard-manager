@@ -3,7 +3,6 @@ import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
-import Clutter from 'gi://Clutter';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -23,6 +22,8 @@ export default class ClipboardManagerExtension extends Extension {
     private _lastPolledText: string = '';
     private _keybindingAction: string = 'toggle-menu';
 
+    private _historyFile: Gio.File | null = null;
+
     constructor(metadata: any) {
         super(metadata);
         this._clipboard = St.Clipboard.get_default();
@@ -32,7 +33,21 @@ export default class ClipboardManagerExtension extends Extension {
         console.log('CLIPBOARD: enable() started');
         this._settings = this.getSettings();
 
-        // 1. Создаем кнопку. Shell сам создаст меню.
+        this._maxHistory = this._settings.get_int('history-limit');
+
+        this._settings.connect('changed::history-limit', () => {
+            if (!this._settings) return;
+            this._maxHistory = this._settings.get_int('history-limit');
+            if (this._history.length > this._maxHistory) {
+                this._history = this._history.slice(0, this._maxHistory);
+                this._refreshMenu();
+                this._saveHistory();
+            }
+        });
+
+        this._initHistoryFile();
+        this._loadHistory();
+
         this._indicator = new PanelMenu.Button(0.0, this.metadata.name, false);
         this._indicator.add_child(
             new St.Icon({
@@ -42,11 +57,9 @@ export default class ClipboardManagerExtension extends Extension {
         );
         Main.panel.addToStatusArea(this.metadata.uuid, this._indicator);
 
-        // 2. Получаем меню и наполняем его
         this._menu = this._indicator.menu;
         this._refreshMenu();
 
-        // 3. Привязываем горячую клавишу и запускаем слушатель
         this._bindKeybinding();
         this._startClipboardWatcher();
 
@@ -74,12 +87,60 @@ export default class ClipboardManagerExtension extends Extension {
         this._history = [];
         this._menu = null;
         this._lastPolledText = '';
+        this._historyFile = null; // НОВОЕ: очищаем ссылку
 
         console.log('CLIPBOARD: disable() finished');
     }
 
+    private _initHistoryFile() {
+        const cacheDir = GLib.get_user_cache_dir();
+        const dir = Gio.File.new_for_path(`${cacheDir}/clipboard-manager`);
+
+        // Создаем директорию, если её нет
+        if (!dir.query_exists(null)) {
+            dir.make_directory_with_parents(null);
+        }
+
+        this._historyFile = dir.get_child('history.json');
+    }
+
+    private _loadHistory() {
+        if (!this._historyFile || !this._historyFile.query_exists(null)) return;
+
+        try {
+            const [success, contents] = this._historyFile.load_contents(null);
+            if (success) {
+                const textDecoder = new TextDecoder();
+                const jsonString = textDecoder.decode(contents);
+                const parsed = JSON.parse(jsonString);
+                if (Array.isArray(parsed)) {
+                    this._history = parsed;
+                }
+            }
+        } catch (e) {
+            console.error('CLIPBOARD: Ошибка загрузки истории', e);
+        }
+    }
+
+    private _saveHistory() {
+        if (!this._historyFile) return;
+
+        try {
+            const textEncoder = new TextEncoder();
+            const contents = textEncoder.encode(JSON.stringify(this._history));
+            this._historyFile.replace_contents(
+                contents,
+                null,
+                false,
+                Gio.FileCreateFlags.REPLACE_DESTINATION,
+                null,
+            );
+        } catch (e) {
+            console.error('CLIPBOARD: Ошибка сохранения истории', e);
+        }
+    }
+
     private _startClipboardWatcher() {
-        // Опрос буфера обмена каждую секунду
         this._pollTimerId = GLib.timeout_add(
             GLib.PRIORITY_DEFAULT,
             1000,
@@ -101,21 +162,19 @@ export default class ClipboardManagerExtension extends Extension {
     private _addToHistory(text: string) {
         if (text.trim() === '') return;
 
-        // Если текст уже есть, удаляем его из старой позиции
         const index = this._history.indexOf(text);
         if (index !== -1) {
             this._history.splice(index, 1);
         }
 
-        // Добавляем в начало
         this._history.unshift(text);
 
-        // Обрезаем, если превышен лимит
         if (this._history.length > this._maxHistory) {
             this._history.pop();
         }
 
         this._refreshMenu();
+        this._saveHistory();
     }
 
     private _refreshMenu() {
@@ -130,7 +189,6 @@ export default class ClipboardManagerExtension extends Extension {
         }
 
         this._history.forEach((text) => {
-            // Обрезаем длинный текст для отображения
             const shortText =
                 text.length > 40 ? text.substring(0, 40) + '...' : text;
             const displayText = shortText.replace(/\n/g, ' ');

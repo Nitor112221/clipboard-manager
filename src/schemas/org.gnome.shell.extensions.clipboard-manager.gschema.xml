@@ -1,12 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
-  <schema id="org.gnome.shell.extensions.clipboard-manager"
-          path="/org/gnome/shell/extensions/clipboard-manager/">
+  <schema id="org.gnome.shell.extensions.clipboard-manager" path="/org/gnome/shell/extensions/clipboard-manager/">
     <key name="toggle-menu" type="as">
       <default><![CDATA[['<Super>v']]]></default>
-      <summary>Toggle clipboard menu</summary>
+      <summary>Toggle Clipboard Menu</summary>
       <description>Keybinding to open the clipboard history menu.</description>
     </key>
-    <!-- Здесь позже можно добавить другие настройки, например, лимит истории -->
+    <key name="history-limit" type="i">
+      <default>25</default>
+      <summary>History Limit</summary>
+      <description>Maximum number of items to keep in clipboard history.</description>
+    </key>
   </schema>
 </schemalist>

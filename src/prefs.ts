@@ -1,25 +1,40 @@
-import type Gtk from 'gi://Gtk';
+import Adw from 'gi://Adw';
+import Gio from 'gi://Gio';
+import Gtk from 'gi://Gtk';
+import {
+    ExtensionPreferences,
+    gettext as _,
+} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+export default class ClipboardManagerPreferences extends ExtensionPreferences {
+    fillPreferencesWindow(window: Adw.PreferencesWindow) {
+        const settings = this.getSettings();
 
-export default class ClipboardManagerPrefs extends ExtensionPreferences {
-    /**
-     * Get the single widget that implements the extension's preferences.
-     *
-     * @returns The widget that implements the extension's preferences.
-     */
-    getPreferencesWidget(): Promise<Gtk.Widget> {
-        // Alternetively, you can use the `fillPreferencesWindow` method for
-        // more control over the preferences window. Only implement one of the
-        // methods.
+        const page = new Adw.PreferencesPage();
+        window.add(page);
+
+        const group = new Adw.PreferencesGroup({
+            title: _('Настройки буфера обмена'),
+            description: _('Настройте поведение менеджера буфера обмена'),
+        });
+        page.add(group);
+
+        const limitRow = new Adw.SpinRow({
+            title: _('Лимит истории'),
+            subtitle: _('Максимальное количество сохраняемых записей'),
+            adjustment: new Gtk.Adjustment({
+                lower: 5,
+                upper: 500,
+                step_increment: 5,
+            }),
+        });
+
+        settings.bind(
+            'history-limit',
+            limitRow,
+            'value',
+            Gio.SettingsBindFlags.DEFAULT,
+        );
+        group.add(limitRow);
     }
-
-    /**
-     * Fill the preferences window.
-     *
-     * @param window - The preferences window to fill.
-     */
-    // fillPreferencesWindow(window: Adw.Window): Promise<void> {
-    //     The default implementation adds the widget returned by `getPreferencesWidget`.
-    // }
 }
