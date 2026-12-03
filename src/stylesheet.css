@@ -1,0 +1,9 @@
+.clipboard-manager-menu .popup-menu-item {
+    max-width: 400px;
+}
+.clipboard-manager-menu .popup-menu-item .popup-menu-item-label {
+    /* Обрезаем текст, если он слишком длинный */
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+}

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.clipboard-manager"
+          path="/org/gnome/shell/extensions/clipboard-manager/">
+    <key name="toggle-menu" type="as">
+      <default><![CDATA[['<Super>v']]]></default>
+      <summary>Toggle clipboard menu</summary>
+      <description>Keybinding to open the clipboard history menu.</description>
+    </key>
+    <!-- Здесь позже можно добавить другие настройки, например, лимит истории -->
+  </schema>
+</schemalist>

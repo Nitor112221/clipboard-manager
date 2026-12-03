@@ -1,0 +1,7 @@
+{
+  "uuid": "clipboard-manager@Nitor112221.github.io",
+  "name": "Clipboard Manager",
+  "description": "Windows-like clipboard history for GNOME",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
+  "settings-schema": "org.gnome.shell.extensions.clipboard-manager"
+}
