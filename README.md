@@ -1,54 +1,55 @@
-# create-gnome-extension
+# Clipboard Manager for GNOME
 
-`create-gnome-extension` is a community maintained scaffolding tool to build GNOME Shell extensions.
+A simple, fast, and secure clipboard history manager for GNOME Shell, inspired by the Windows 10/11 (`Win+V`) clipboard.
 
-## Developing a GNOME Shell extension
+## Features
+* **Clipboard History:** Saves your recently copied items.
+* **Multiple Formats:** Supports Text, Images (PNG/JPEG), and Files.
+* **Persistent:** History survives system reboots.
+* **Customizable:** Change history limit and hotkeys in settings.
 
-To get started with developing GNOME Shell extensions, visit [gjs.guide](https://gjs.guide/extensions/). It has tutorials and guides written by the GNOME community.
+## Installation
 
-If you need more help, you can use the following channels
+### Requirements
+* GNOME Shell 45 or newer (Wayland or X11).
+* `glib2` (usually pre-installed).
+* `wl-clipboard` (optional, for better Wayland support).
 
--   [Discourse](https://discourse.gnome.org/tag/extensions)
--   [Matrix](https://matrix.to/#/#extensions:gnome.org)
--   [StackOverflow](https://stackoverflow.com/questions/tagged/gnome-shell-extensions+gjs)
+### Method 1: From GitHub Release (Recommended)
+1. Go to the [Releases page](https://github.com/Nitor112221/clipboard-manager/releases).
+2. Download the latest `clipboard-manager.zip` file.
+3. Install it via terminal:
+   ```bash
+   gnome-extensions install clipboard-manager.zip
+   ```
+4. Restart GNOME Shell (Log out and log back in).
+5. Enable the extension:
+   ```bash
+   gnome-extensions enable clipboard-manager@Nitor112221.github.io
+   ```
+
+### Method 2: Build from Source (For Developers)
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/Nitor112221/clipboard-manager.git
+   cd clipboard-manager
+   ```
+2. Install dependencies and build:
+   ```bash
+   npm install
+   npm run build:install
+   ```
+3. Restart GNOME Shell and enable the extension.
 
 ## Usage
+* Press `Super+V` (or your custom hotkey) to open the clipboard menu.
+* Click on any item to copy it back to the clipboard.
+* Use the `X` button to delete a specific item, or "Clear All" to wipe the history.
 
-To use `create-gnome-extension` run the following command in a terminal.
-
-```sh
-npm create gnome-extension@latest
-```
-
-You will be asked some questions to determine which files to include in your project.
-
-## Project Structure
-
-The following file structure will be created when running `npm create gnome-extension`. Depending on the options passed to create-gnome-extension, some files may not be included in your project.
-
-```
-project-directory/
-├── data/
-├── po/
-├── scripts/
-├── src/
-│   ├── schemas/
-│   │   └── org.gnome.shell.extensions.project-name.gschema.xml
-│   ├── extension.[js|ts]
-│   ├── prefs.[js|ts]
-│   └── stylesheet.css
-├── metadata.json
-└── ...
-```
-
--   `data/` contains files that will be bundled into a [GResource](https://docs.gtk.org/gio/struct.Resource.html) file when building your extension.
--   `po/` contains files for the [translation of your project](https://gjs.guide/extensions/development/translations.html). The template file (`*.pot`) lists all translatable strings. Translators will use this template to create translation files (`*.po`).
--   `scripts/` consists of scripts to build and install your extension. The scripts have `--help` flags. They can also be called via the npm scripts in `package.json`.
--   `src/` is where the actual source code of your extension will reside. `extension.js` is the main entry point, `prefs.js` is the entry point for your preference window.
--   `metadata.json` provides information about your extension for GNOME Shell's extension system.
-
-Other files may be included but they aren't directly related to extension development. For instance, configuration files for tools like Prettier or ESLint.
+##  Built With
+* TypeScript & GJS
+* GNOME Shell Extensions API
+* `esbuild`
 
 ## License
-
-This software is distributed under the terms of the GNU General Public License, version 2 or later. See the license file for details.
+This project is licensed under the GPL-3.0 License - see the [LICENSE](LICENSE) file for details.

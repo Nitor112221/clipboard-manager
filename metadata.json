@@ -3,5 +3,7 @@
   "name": "Clipboard Manager",
   "description": "Windows-like clipboard history for GNOME",
   "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
-  "settings-schema": "org.gnome.shell.extensions.clipboard-manager"
+  "settings-schema": "org.gnome.shell.extensions.clipboard-manager",
+  "version": "1.0.0",
+  "url": "https://github.com/Nitor112221/clipboard-manager"
 }

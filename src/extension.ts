@@ -40,7 +40,7 @@ export default class ClipboardManagerExtension extends Extension {
     }
 
     enable() {
-        console.log('CLIPBOARD: enable() started');
+        // console.log('CLIPBOARD: enable() started');
         this._settings = this.getSettings();
         this._maxHistory = this._settings.get_int('history-limit');
 
@@ -74,11 +74,11 @@ export default class ClipboardManagerExtension extends Extension {
         this._bindKeybinding();
         this._startClipboardWatcher();
 
-        console.log('CLIPBOARD: enable() finished');
+        // console.log('CLIPBOARD: enable() finished');
     }
 
     disable() {
-        console.log('CLIPBOARD: disable() started');
+        // console.log('CLIPBOARD: disable() started');
 
         if (this._pollTimerId > 0) {
             GLib.source_remove(this._pollTimerId);
@@ -115,7 +115,7 @@ export default class ClipboardManagerExtension extends Extension {
         this._lastPolledText = '';
         this._historyFile = null; // НОВОЕ: очищаем ссылку
 
-        console.log('CLIPBOARD: disable() finished');
+        // console.log('CLIPBOARD: disable() finished');
     }
 
     private _initHistoryFile() {
