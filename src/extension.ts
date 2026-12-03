@@ -10,10 +10,17 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
+export interface ClipboardEntry {
+    type: 'text' | 'image' | 'file';
+    content: string; // Для текста это сам текст, для картинки — путь к файлу
+    preview: string; // Короткий текст для отображения в меню
+}
+
 export default class ClipboardManagerExtension extends Extension {
-    private _history: string[] = [];
+    private _history: ClipboardEntry[] = [];
     private _maxHistory: number = 25;
     private _clipboard: St.Clipboard;
+    private _clearButton: St.Button | null = null;
 
     private _indicator: PanelMenu.Button | null = null;
     private _menu: PopupMenu.PopupMenu | null = null;
@@ -92,6 +99,11 @@ export default class ClipboardManagerExtension extends Extension {
             this._customScrollView = null;
         }
 
+        if (this._clearButton) {
+            this._clearButton.destroy();
+            this._clearButton = null;
+        }
+
         this._history = [];
         this._menu = null;
         this._lastPolledText = '';
@@ -122,12 +134,28 @@ export default class ClipboardManagerExtension extends Extension {
                 const jsonString = textDecoder.decode(contents);
                 const parsed = JSON.parse(jsonString);
                 if (Array.isArray(parsed)) {
-                    this._history = parsed;
+                    // Конвертируем старый формат (строки) в новый (объекты)
+                    this._history = parsed.map((item: any) => {
+                        if (typeof item === 'string') {
+                            return {
+                                type: 'text',
+                                content: item,
+                                preview: this._makePreview(item),
+                            };
+                        }
+                        return item;
+                    });
                 }
             }
         } catch (e) {
             console.error('CLIPBOARD: Ошибка загрузки истории', e);
         }
+    }
+
+    private _makePreview(text: string): string {
+        const shortText =
+            text.length > 40 ? text.substring(0, 40) + '...' : text;
+        return shortText.replace(/\n/g, ' ');
     }
 
     private _saveHistory() {
@@ -153,12 +181,13 @@ export default class ClipboardManagerExtension extends Extension {
             GLib.PRIORITY_DEFAULT,
             1000,
             () => {
+                // В будущем здесь мы добавим проверку на изображения
                 this._clipboard.get_text(
                     St.ClipboardType.CLIPBOARD,
                     (_clipboard, text) => {
                         if (text && text !== this._lastPolledText) {
                             this._lastPolledText = text;
-                            this._addToHistory(text);
+                            this._addToHistory(text, 'text');
                         }
                     },
                 );
@@ -167,15 +196,22 @@ export default class ClipboardManagerExtension extends Extension {
         );
     }
 
-    private _addToHistory(text: string) {
-        if (text.trim() === '') return;
+    private _addToHistory(content: string, type: 'text' | 'image' | 'file') {
+        if (type === 'text' && content.trim() === '') return;
 
-        const index = this._history.indexOf(text);
+        // Удаляем дубликаты
+        const index = this._history.findIndex(
+            (item) => item.content === content,
+        );
         if (index !== -1) {
             this._history.splice(index, 1);
         }
 
-        this._history.unshift(text);
+        this._history.unshift({
+            type: type,
+            content: content,
+            preview: type === 'text' ? this._makePreview(content) : 'Медиафайл',
+        });
 
         if (this._history.length > this._maxHistory) {
             this._history.pop();
@@ -188,13 +224,17 @@ export default class ClipboardManagerExtension extends Extension {
     private _refreshMenu() {
         if (!this._menu) return;
 
-        // 1. Уничтожаем старый скролл-контейнер, если он был
+        // 1. Уничтожаем старые кастомные элементы
         if (this._customScrollView) {
             this._customScrollView.destroy();
             this._customScrollView = null;
         }
+        if (this._clearButton) {
+            this._clearButton.destroy();
+            this._clearButton = null;
+        }
 
-        // 2. Очищаем стандартные пункты меню
+        // 2. Очищаем стандартные элементы
         this._menu.removeAll();
 
         if (this._history.length === 0) {
@@ -219,30 +259,72 @@ export default class ClipboardManagerExtension extends Extension {
         this._customScrollView.add_child(box);
 
         // 4. Наполняем историю
-        this._history.forEach((text) => {
-            const shortText =
-                text.length > 40 ? text.substring(0, 40) + '...' : text;
-            const displayText = shortText.replace(/\n/g, ' ');
-
-            const item = new St.Button({
-                label: displayText,
-                style_class: 'popup-menu-item',
+        this._history.forEach((entry, index) => {
+            const itemBox = new St.BoxLayout({
                 x_expand: true,
+                style_class: 'popup-menu-item',
             });
-            item.connect('clicked', () => {
-                // Копируем текст
-                this._clipboard.set_text(St.ClipboardType.CLIPBOARD, text);
-                // ВАЖНО: Обновляем _lastPolledText, чтобы таймер не добавил этот текст еще раз
-                this._lastPolledText = text;
 
+            const selectBtn = new St.Button({
+                label: entry.preview,
+                x_expand: true,
+                style_class: 'popup-menu-item',
+            });
+            selectBtn.connect('clicked', () => {
+                this._clipboard.set_text(
+                    St.ClipboardType.CLIPBOARD,
+                    entry.content,
+                );
+                this._lastPolledText = entry.content;
                 if (this._menu) this._menu.close({animate: false});
             });
 
-            box.add_child(item);
+            // ИСПРАВЛЕНИЕ: Создаем кнопку с иконкой через свойство child
+            const deleteBtn = new St.Button({
+                child: new St.Icon({
+                    icon_name: 'window-close-symbolic',
+                    style_class: 'popup-menu-icon',
+                }),
+                style_class: 'icon-button',
+                y_align: Clutter.ActorAlign.CENTER, // Центрируем крестик по вертикали
+            });
+
+            deleteBtn.connect('clicked', () => {
+                this._history.splice(index, 1);
+                this._saveHistory();
+                this._refreshMenu();
+            });
+
+            itemBox.add_child(selectBtn);
+            itemBox.add_child(deleteBtn);
+            box.add_child(itemBox);
         });
 
-        // 5. Добавляем наш ScrollView в меню
-        (this._menu as any).box.add_child(this._customScrollView);
+        // 5. Добавляем скролл в меню
+        if (this._customScrollView) {
+            (this._menu as any).box.add_child(this._customScrollView);
+        }
+
+        // 6. Разделитель и кнопка полной очистки
+        this._menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+
+        this._clearButton = new St.Button({
+            label: 'Очистить всё',
+            style_class: 'popup-menu-item',
+            x_expand: true,
+            style: 'color: #ff5555;',
+        });
+
+        this._clearButton.connect('clicked', () => {
+            this._history = [];
+            this._saveHistory();
+            this._refreshMenu();
+            if (this._menu) this._menu.close({animate: false});
+        });
+
+        if (this._clearButton) {
+            (this._menu as any).box.add_child(this._clearButton);
+        }
     }
 
     private _bindKeybinding() {
